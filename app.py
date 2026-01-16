@@ -1,70 +1,71 @@
 import streamlit as st
 import pandas as pd
+import plotly.express as px
 
-st.set_page_config(page_title="Data Pro Dashboard", layout="wide")
-st.title("📊 My Professional Dashboard")
+# --- PAGE CONFIGURATION ---
+st.set_page_config(page_title="My Data Dashboard", layout="wide")
+st.title("📈 Interactive Data Dashboard")
+st.markdown("Upload a CSV file to get started.")
 
-# 1. SIDEBAR - FILE UPLOADER
-st.sidebar.header("1. Upload Your Data")
+# --- SIDEBAR: FILE UPLOADER ---
+st.sidebar.header("1. Upload Data")
 uploaded_file = st.sidebar.file_uploader("Choose a CSV file", type="csv")
 
-# We only run the dashboard if a file is actually uploaded
+# --- MAIN LOGIC ---
+# This 'if' statement ensures the app only runs when a file is present
 if uploaded_file is not None:
-    # 2. DEFINE 'df' (This fixes your error!)
+    # Load the data
     df = pd.read_csv(uploaded_file)
     
-    # 3. DYNAMIC FILTERS
-    st.sidebar.header("2. Data Filters")
-    numeric_columns = df.select_dtypes(include=['number']).columns.tolist()
+    # Show raw data preview
+    st.subheader("📊 Data Preview")
+    st.write(df.head())
 
-    if numeric_columns:
-        filter_col = st.sidebar.selectbox("Filter by column:", numeric_columns)
-        min_val = float(df[filter_col].min())
-        max_val = float(df[filter_col].max())
+    # --- SIDEBAR: FILTERS ---
+    st.sidebar.markdown("---")
+    st.sidebar.header("2. Filter Data")
+    
+    # Example: Filter by a numeric column (adjust 'Sales' to your column name)
+    if 'Sales' in df.columns:
+        min_val = float(df['Sales'].min())
+        max_val = float(df['Sales'].max())
+        step = (max_val - min_val) / 10 if max_val != min_val else 1.0
         
-        threshold = st.sidebar.slider(f"Show {filter_col} >=:", min_val, max_val, min_val)
-        
-        # We update the 'df' variable here
-        df = df[df[filter_col] >= threshold]
+        slider_val = st.sidebar.slider("Select Sales Range", min_val, max_val, (min_val, max_val))
+        df = df[(df['Sales'] >= slider_val[0]) & (df['Sales'] <= slider_val[1])]
 
-    # 4. SUMMARY METRICS
-    st.subheader("Quick Stats")
-    if numeric_columns:
-        c1, c2 = st.columns(2)
-        c1.metric(f"Total {filter_col}", f"{df[filter_col].sum():,.0f}")
-        c2.metric(f"Average", f"{df[filter_col].mean():,.2f}")
+    # --- VISUALIZATIONS ---
+    st.subheader("💡 Insights")
+    col1, col2 = st.columns(2)
 
-    # 5. DATA VISUALS
-    st.subheader("Data Table")
-    st.dataframe(df, use_container_width=True)
+    with col1:
+        st.write("Column Distribution")
+        # Automatically pick the first numeric column for a histogram
+        numeric_cols = df.select_dtypes(include=['number']).columns
+        if len(numeric_cols) > 0:
+            fig = px.histogram(df, x=numeric_cols[0])
+            st.plotly_chart(fig, use_container_width=True)
 
-    # Simple chart logic to avoid the 'KeyError' you had earlier
-    if len(df.columns) >= 2:
-        st.subheader("Visual Analysis")
-        cols = df.columns.tolist()
-        x = st.selectbox("X-axis:", cols, index=0)
-        # Prevent picking same column for Y to avoid error
-        y_options = [c for c in cols if c != x]
-        if y_options:
-            y = st.selectbox("Y-axis:", y_options, index=0)
-            st.line_chart(df.set_index(x)[y])
+    with col2:
+        st.write("Data Summary")
+        st.write(df.describe())
+
+    # --- 6. EXPORT DATA (CORRECTLY INDENTED) ---
+    # These lines sit inside the 'if' block so 'df' is always defined
+    st.sidebar.markdown("---")
+    st.sidebar.header("3. Export Results")
+
+    # This line was the source of the NameError fix
+    csv_data = df.to_csv(index=False).encode('utf-8')
+
+    st.sidebar.download_button(
+        label="📩 Download Filtered Data",
+        data=csv_data,
+        file_name='my_filtered_report.csv',
+        mime='text/csv',
+    )
 
 else:
-    # This shows when the dashboard is empty
-    st.info("👋 Welcome! Please upload a CSV file in the sidebar to start.")
-    st.write("Example CSV format: Name, Sales, Date")
-    # --- 6. EXPORT DATA ---
-st.sidebar.markdown("---") # Adds a visual divider line
-st.sidebar.header("3. Export Results")
-
-# Convert the current (filtered) dataframe to a CSV string
-csv_data = df.to_csv(index=False).encode('utf-8')
-
-st.sidebar.download_button(
-    label="📩 Download Filtered Data",
-    data=csv_data,
-    file_name='my_filtered_report.csv',
-    mime='text/csv',
-)
-
-st.sidebar.info("This will download only the rows currently visible in your table.")
+    # This shows when no file is uploaded
+    st.info("👋 Welcome! Please upload a CSV file using the sidebar to begin your analysis.")
+    st.image("https://images.unsplash.com/photo-1551288049-bebda4e38f71?auto=format&fit=crop&q=80&w=1000")
